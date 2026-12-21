@@ -991,7 +991,7 @@ class TableRecoveryManager:
         )
 
         if (
-            sandbox.get("backend") != "docker"
+            sandbox.get("backend") not in {"docker", "openshell"}
             or sandbox.get("mode") != "all"
             or sandbox.get("scope") != "agent"
             or sandbox.get("workspaceAccess") != "ro"
@@ -1048,6 +1048,19 @@ class TableRecoveryManager:
             raise TableRecoveryError(
                 "Sandbox workspace does not exist"
             )
+
+        if sandbox.get("backend") == "openshell":
+            if sandbox.get("runtimeWorkdir") != "/sandbox":
+                raise TableRecoveryError(
+                    "Unexpected OpenShell working directory"
+                )
+
+            if sandbox.get("workspaceSource") != "sandbox":
+                raise TableRecoveryError(
+                    "Unexpected OpenShell workspace source"
+                )
+
+            return workspace
 
         workspace_mount = None
         agent_mount = None
@@ -1463,10 +1476,7 @@ class TableRecoveryManager:
                     missing_ok=True
                 )
 
-        return (
-            "/workspace/recovery_images/"
-            f"graphclaw/{filename}"
-        )
+        return f"recovery_images/graphclaw/{filename}"
 
     # ========================================================
     # Verify temporary copied bytes
