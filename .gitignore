@@ -1,0 +1,33 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+data/
+*.db
+*.sqlite3
+.DS_Store
+
+# Backup and temporary files
+*.bak
+*.tmp
+*.log
+*.db-wal
+*.db-shm
+
+# Environment secrets
+.env.*
+!.env.example
+
+# OpenClaw local user and runtime data
+openclaw/USER.md
+openclaw/DREAMS.md
+openclaw/MEMORY.md
+openclaw/memory/
+openclaw/recovery_images/
+openclaw/.openclaw/
+
+# Frontend generated files
+frontend/coverage/

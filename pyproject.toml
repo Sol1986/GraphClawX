@@ -1,0 +1,28 @@
+[project]
+name = "graphclaw"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "docling>=2.159.1",
+    "fastapi>=0.168.3",
+    "fastmcp>=4.2.10",
+    "httpx>=0.29.0",
+    "neo4j>=6.4.1",
+    "pdfplumber>=0.11.11",
+    "pydantic>=2.14.4",
+    "pymupdf>=2.3",
+    "python-dotenv>=1.2.4",
+    "tenacity>=9.2.1",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"

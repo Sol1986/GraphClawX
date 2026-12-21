@@ -1,0 +1,41 @@
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /bin
+    - /usr
+    - /lib
+    - /proc
+    - /dev/urandom
+    - /etc
+    - /var/log
+    - /opt/acquisition-venv
+  read_write:
+    - /tmp
+    - /dev/null
+
+landlock:
+  compatibility: best_effort
+
+network_policies:
+  financial-acquisition:
+    name: financial-acquisition
+    endpoints:
+      - host: www.eia.gov
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+      - host: data.sec.gov
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+      - host: www.sec.gov
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - path: /usr/bin/python3.12

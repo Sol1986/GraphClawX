@@ -1,0 +1,5 @@
+httpx>=0.29.0
+beautifulsoup4>=4.15.0
+pydantic>=2.14.4
+python-dotenv>=1.2.4
+tenacity>=9.2.1
