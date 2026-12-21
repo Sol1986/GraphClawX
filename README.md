@@ -16,7 +16,7 @@ Financial intelligence is fragmented across regulatory filings, market reports, 
 
 Traditional document-based AI systems can retrieve relevant passages but often struggle to establish meaningful connections between organizations, commodities, financial metrics, infrastructure and market risks across multiple documents.
 
-GraphClawXX addresses this problem by transforming unstructured financial information into an interconnected, queryable knowledge graph with traceable source evidence.
+GraphClawX addresses this problem by transforming unstructured financial information into an interconnected, queryable knowledge graph with traceable source evidence.
 
 ## Key Capabilities
 
@@ -32,7 +32,7 @@ GraphClawXX addresses this problem by transforming unstructured financial inform
 | Financial reasoning | Answer complex financial questions using graph relationships and source evidence. |
 | Ontology evolution | Identify knowledge representation gaps and propose additive schema extensions. |
 | Interactive visualization | Explore entities, relationships, documents and ontology definitions through a web dashboard. |
-| Telegram integration | Interact with GraphClawXX remotely and receive automation notifications. |
+| Telegram integration | Interact with GraphClawX remotely and receive automation notifications. |
 | Scheduled updates | Configure recurring financial document discovery and knowledge graph updates. |
 
 ## System Architecture
@@ -45,7 +45,7 @@ flowchart TD
     OC --> SK[Seven Specialized Skills]
     OC --> OS[NVIDIA OpenShell Agent Sandbox]
 
-    SK --> MCP[GraphClawXX MCP Server]
+    SK --> MCP[GraphClawX MCP Server]
     SK --> AP[Ontology Approval MCP Server]
 
     MCP --> AC[OpenShell Acquisition Sandbox]
@@ -59,12 +59,21 @@ flowchart TD
     DS --> DP
 
     DP --> EX[Entity and Relationship Extraction]
+    DP --> TR[Table Recovery Queue]
+    TR --> OC
+    OC --> VI[Native Vision in OpenShell]
+    VI --> MCP
+    MCP --> TR
     MCP --> OM[Ontology Management]
     AP --> OM
     OM --> EX
 
     EX --> GV[Graph Construction and Validation]
     GV --> N4J[(Neo4j Knowledge Graph)]
+    EX --> GAP[Ontology Gap Evidence]
+    GAP --> OM
+    OM --> REVIEW[Human Review via Telegram]
+    REVIEW --> AP
 
     MCP <--> N4J
     N4J <--> API[FastAPI Backend]
@@ -73,7 +82,7 @@ flowchart TD
 
 ## OpenClaw Integration
 
-OpenClaw is the central intelligence layer responsible for orchestrating GraphClawXX's financial intelligence workflows.
+OpenClaw is the central intelligence layer responsible for orchestrating GraphClawX's financial intelligence workflows.
 
 The agent uses seven specialized skills:
 
@@ -87,20 +96,33 @@ The agent uses seven specialized skills:
 | graph-reasoning | Answer financial questions using graph evidence. |
 | table-recovery | Recover and validate financial table information. |
 
-GraphClawXX exposes 44 MCP tools across two servers:
+GraphClawX exposes 44 MCP tools across two servers:
 
-- GraphClawXX MCP Server: 42 operational tools.
+- GraphClawX MCP Server: 42 operational tools.
 - Ontology Approval MCP Server: 2 approval and rejection tools.
 
-This separation supports a human-governed ontology management workflow.
+This separation supports a human-governed ontology management workflow. Registered tool counts are from the initial implementation; the demonstration also expanded access to two existing read-only tools:
+
+| MCP tool | Purpose |
+|---|---|
+| `get_ontology_gaps` | Inspect recorded representation gaps and supporting evidence. |
+| `get_compatible_ontology_versions` | Identify compatible ontology versions for incremental extraction and graph construction. |
+
+Both tools must be included in the operational MCP server's tool filter and the sandbox tool allowlist. Their OpenClaw callable names are `MCP.graphclaw.getOntologyGaps` and `MCP.graphclaw.getCompatibleOntologyVersions`. Exposing existing tools does not increase the registered tool count.
 
 ## NVIDIA OpenShell Integration
 
-GraphClawXX uses NVIDIA OpenShell at two distinct execution boundaries.
+GraphClawX uses NVIDIA OpenShell at two distinct execution boundaries.
 
 ### Agent Execution Sandbox
 
 OpenClaw's native OpenShell sandbox backend isolates agent shell execution from the host environment.
+
+#### Financial Table Recovery
+
+Docling performs primary parsing, and backend validation identifies defective tables. PyMuPDF renders the original PDF page, which the backend stages in the mirrored OpenShell workspace. OpenClaw inspects the image using its native `view_image` tool and submits reconstructed data through MCP for validation. Uncertain cells must remain explicitly marked; unresolved tables are tracked rather than fabricated.
+
+The table-recovery component supports OpenShell workspace configuration and workspace-relative recovery image paths. Image preparation and native vision inspection were demonstrated successfully after resolving a Docker-specific workspace compatibility issue. Structural validation does not independently guarantee numerical accuracy.
 
 ### Financial Acquisition Sandbox
 
@@ -123,24 +145,27 @@ The MCP servers, document processing pipeline and Neo4j connectivity remain host
 
 The demonstration knowledge graph focuses on energy markets and publicly traded energy companies.
 
-### Current Demonstration Dataset
+### Demonstration Dataset
 
-| Metric | Value |
-|---|---:|
-| Graph nodes | 141 |
-| Graph relationships | 362 |
-| Entity types | 14 |
-| Relationship types | 25 |
-| Acquired documents | 9 |
-| Indexed documents | 3 |
-| Fully connected observations | 48 |
-| Active ontology version | 1.0.0 |
+| Metric | Initial baseline | Verified demo snapshot |
+|---|---:|---:|
+| Graph nodes | 141 | 166 |
+| Graph relationships | 362 | 484 |
+| Entity types | 14 | 14 |
+| Relationship types | 25 | 28 |
+| Acquired documents | 9 | 10 |
+| Indexed documents | 3 | 4 |
+| Fully connected observations | 48 | 64 |
+| Active ontology version | 1.0.0 | 1.1.0 |
+
+These figures represent the verified demonstration snapshot before supplementary table recovery. Indexed documents may have partial table coverage.
 
 The indexed demonstration documents include:
 
 - Chevron Q3 2026 Form 10-Q.
 - ExxonMobil 2025 Form 10-K.
 - November 2026 EIA Short-Term Energy Outlook.
+- December 2026 EIA Short-Term Energy Outlook (partially processed at the demonstrated snapshot).
 
 The knowledge graph connects financial entities and observations while preserving supporting document references.
 
@@ -156,7 +181,7 @@ The knowledge graph connects financial entities and observations while preservin
 
 Financial documents may introduce concepts or relationships that are not represented by the active ontology.
 
-GraphClawXX is designed to:
+GraphClawX is designed to:
 
 1. Identify unsupported entities or relationships.
 2. Record the underlying source evidence.
@@ -169,11 +194,23 @@ GraphClawXX is designed to:
 
 Ontology versions and proposals are persisted to support traceability and backward compatibility.
 
+### Demonstrated Ontology Evolution
+
+OpenClaw investigated four recorded gaps and proposed three additive relationship types. The fourth gap did not require a schema change. Validation confirmed 134 of 134 supporting evidence references, with no errors or warnings. Following explicit operator approval through Telegram, ontology version 1.1.0 became active.
+
+| Relationship | Source entity type | Target entity type |
+|---|---|---|
+| `CONTRACTED_COMMODITY` | CommercialContract | Commodity |
+| `PARTICIPATES_IN` | Organization | OperatingAsset |
+| `HAS_OPERATING_PRESENCE_IN` | Organization | Geography |
+
+Targeted extraction added 12 relationships to the existing graph, increasing the relationship count from 362 to 374 without adding nodes. Subsequent December report processing added 25 nodes and 110 relationships.
+
 Autonomous approval is prohibited by agent instructions. Independent backend enforcement of human authorization remains future work.
 
 ## Interactive Dashboard
 
-GraphClawXX provides a React-based dashboard for exploring its financial knowledge graph.
+GraphClawX provides a React-based dashboard for exploring its financial knowledge graph.
 
 Dashboard capabilities include:
 
@@ -188,7 +225,7 @@ Dashboard capabilities include:
 
 ## Telegram Integration
 
-GraphClawXX can be accessed through a private Telegram bot.
+GraphClawX can be accessed through a private Telegram bot.
 
 Users can ask financial questions, retrieve knowledge graph statistics and interact with the agent remotely.
 
@@ -196,13 +233,15 @@ Telegram also supports scheduled execution notifications and failure alerts.
 
 ## Autonomous Updates
 
-GraphClawXX includes a configurable weekly automation designed to discover newly published or revised financial documents.
+GraphClawX includes a configurable weekly automation designed to discover newly published or revised financial documents.
 
 The workflow uses persistent checkpoints, document deduplication and the active approved ontology.
 
 The configured schedule runs every Sunday at midnight in the America/Toronto time zone.
 
 The schedule is currently disabled to control model usage during development and demonstration.
+
+A one-shot scheduled demonstration successfully checked for new publications and delivered a Telegram report. The already registered December report was detected and no duplicate graph update was performed. Existing downloads were not refreshed for revision detection, and unresolved tables were not retried in that run. Full unattended ingestion of a new publication remains to be validated.
 
 ## Technology Stack
 
@@ -228,7 +267,7 @@ The schedule is currently disabled to control model usage during development and
 ## Repository Structure
 
 ```text
-GraphClawXX/
+GraphClaw/
 ├── backend/
 │   ├── acquisition/
 │   ├── api/
@@ -310,7 +349,7 @@ openshell sandbox list
 
 ### 5. Configure OpenClaw
 
-Configure the GraphClawXX `openclaw/` directory as the agent workspace.
+Configure the GraphClawX `openclaw/` directory as the agent workspace.
 
 Install and configure the native OpenShell sandbox plugin:
 
@@ -330,10 +369,39 @@ Register the following local stdio MCP servers using your repository's absolute 
 
 | Server | Python module |
 |---|---|
-| GraphClawXX | backend.mcp_server.server |
-| GraphClawXX_approval | backend.mcp_server.approval_server |
+| `graphclaw` | `backend.mcp_server.server` |
+| `graphclaw_approval` | `backend.mcp_server.approval_server` |
 
 Use the repository's `.venv/bin/python` executable and repository root as the working directory.
+
+#### Sandbox and MCP Permissions
+
+The demonstrated configuration uses the following settings. Merge these into the existing OpenClaw configuration rather than replacing it wholesale:
+
+```json
+{
+  "agents": {
+    "defaults": {
+      "sandbox": {
+        "backend": "openshell",
+        "mode": "all",
+        "scope": "agent",
+        "workspaceAccess": "ro"
+      }
+    }
+  },
+  "tools": {
+    "elevated": {"enabled": false},
+    "fs": {"workspaceOnly": true}
+  }
+}
+```
+
+Configure the OpenShell plugin in mirror mode. The demonstrated runtime workspace is `/sandbox`, with the agent workspace mirrored at `/sandbox/agent`.
+
+Configure explicit per-server MCP tool inclusion filters and sandbox permissions (`tools.sandbox.tools.alsoAllow`). Include `get_ontology_gaps` and `get_compatible_ontology_versions` in the operational server filter and permit their corresponding runtime callable names in the sandbox. Preserve the other required operational tools and keep approval capabilities separate. Inspect the actual registered callable names before configuring permissions. Do not use unrestricted tool access or enable elevated execution to resolve permission errors.
+
+This is a partial, sanitized configuration example, not a complete deployable OpenClaw configuration. Model provider, gateway, plugin, MCP registration and Telegram settings must be configured for the local installation. Never publish credentials or authentication tokens.
 
 Restart the OpenClaw gateway after configuration:
 
@@ -416,23 +484,31 @@ npm run build
 | Telegram conversations | Passed |
 | Scheduled Telegram notifications | Passed |
 | Telegram failure alerts | Passed |
+| Ontology gap investigation | Passed |
+| Evidence-backed ontology proposal and validation | Passed |
+| Human approval through Telegram | Demonstrated |
+| Targeted extraction after ontology evolution | Passed |
+| Incremental December document acquisition and graph update | Passed with partial table coverage |
+| OpenShell table image preparation and native vision inspection | Passed |
+| Scheduled discovery and Telegram reporting | Passed for already registered publication |
 
 ## Current Limitations
 
-GraphClawXX is a functional hackathon prototype rather than a production financial intelligence platform.
+GraphClawX is a functional hackathon prototype rather than a production financial intelligence platform.
 
-- The complete autonomous update cycle for a newly discovered document has not been validated end to end.
-- Autonomous ontology evolution and targeted reprocessing following approval require further integration testing.
+- Acquisition, partial processing and incremental graph updates were demonstrated; a fully unattended scheduled ingestion of a new publication remains unverified.
+- Ontology evolution and targeted reprocessing were demonstrated; broader regression and integration testing remain necessary.
 - Human approval restrictions are instruction-based rather than independently enforced at the MCP backend.
 - Scheduled tool permission hardening remains future work.
-- Some complex financial tables require recovery or manual investigation.
+- Some complex financial tables require recovery or manual investigation. At the verified demo snapshot, seven December report tables remained unresolved. OpenShell image access was subsequently verified, but complete reconstruction and recovered-table graph enrichment are not claimed here.
+- Scheduled discovery did not refresh existing downloads for revision detection or retry unresolved tables in the demonstrated run.
 - Fresh-machine installation has not been independently validated.
 - The populated knowledge graph, financial documents, local registry and generated ontology artifacts are not included in the repository.
 - Weekly automation is configured but disabled to control model consumption.
 
 ## Future Development
 
-- Complete end-to-end autonomous update validation.
+- Validate complete unattended ingestion, revision detection and recovery retries.
 - Expand financial document and company coverage.
 - Strengthen human approval authorization.
 - Improve complex financial table extraction.
@@ -442,12 +518,8 @@ GraphClawXX is a functional hackathon prototype rather than a production financi
 
 ## Hackathon Demonstration
 
-GraphClawXX demonstrates how OpenClaw can operate as a specialized financial intelligence agent, combining autonomous workflows, secure execution, structured knowledge representation and evidence-backed reasoning.
-
-Demo video: Coming soon.
+GraphClawX demonstrates how OpenClaw can operate as a specialized financial intelligence agent, combining autonomous workflows, secure execution, structured knowledge representation and evidence-backed reasoning.
 
 ## Disclaimer
 
-GraphClawXX is an experimental financial research and knowledge graph application. It is not intended to provide investment advice or replace professional financial analysis.
-
-Built for the OpenClaw Hackathon.
+GraphClawX is an experimental financial research and knowledge graph application. It is not intended to provide investment advice or replace professional financial analysis.
