@@ -1,0 +1,183 @@
+{
+  "agents": {
+    "defaults": {
+      "workspace": "__GRAPHCLAW_ROOT__/openclaw",
+      "sandbox": {
+        "mode": "all",
+        "backend": "openshell",
+        "scope": "agent",
+        "workspaceAccess": "ro"
+      },
+      "maxConcurrent": 2,
+      "subagents": {
+        "maxConcurrent": 2
+      },
+      "bootstrapMaxChars": 30000,
+      "bootstrapTotalMaxChars": 60000
+    },
+    "entries": {
+      "main": {
+        "workspace": "__GRAPHCLAW_ROOT__/openclaw",
+        "name": "GraphClawX",
+        "identity": {
+          "name": "GraphClawX",
+          "avatar": "avatars/graphclawx-logo.webp",
+          "emoji": "\ud83d\udd78\ufe0f"
+        }
+      }
+    }
+  },
+  "tools": {
+    "profile": "full",
+    "elevated": {
+      "enabled": false
+    },
+    "fs": {
+      "workspaceOnly": true
+    },
+    "sandbox": {
+      "tools": {
+        "alsoAllow": [
+          "graphclaw__get_graphclaw_status",
+          "graphclaw__list_financial_documents",
+          "graphclaw__process_document",
+          "graphclaw__process_pending_documents",
+          "graphclaw__get_document_status",
+          "graphclaw__list_pending_recoveries",
+          "graphclaw__prepare_table_recovery",
+          "graphclaw__claim_table_recovery",
+          "graphclaw__submit_table_recovery",
+          "graphclaw__fail_table_recovery",
+          "graphclaw__finalize_document",
+          "graphclaw__maintain_recovery_queue",
+          "graphclaw__get_ontology_schema",
+          "graphclaw__get_ontology_status",
+          "graphclaw__list_ontology_documents",
+          "graphclaw__get_document_inventory",
+          "graphclaw__list_document_sections",
+          "graphclaw__read_document_section",
+          "graphclaw__list_document_tables",
+          "graphclaw__read_document_table",
+          "graphclaw__get_document_text_block",
+          "graphclaw__validate_ontology_proposal",
+          "graphclaw__submit_ontology_proposal",
+          "graphclaw__list_ontology_proposals",
+          "graphclaw__get_ontology_proposal",
+          "graphclaw__get_active_ontology",
+          "graphclaw_approval__approve_ontology_proposal",
+          "graphclaw_approval__reject_ontology_proposal",
+          "graphclaw__save_extracted_entities",
+          "graphclaw__get_extracted_entities",
+          "graphclaw__save_extracted_relationships",
+          "graphclaw__get_extraction_statistics",
+          "graphclaw__build_knowledge_graph",
+          "graphclaw__get_graph_statistics",
+          "graphclaw__validate_knowledge_graph",
+          "graphclaw__get_graph_schema",
+          "graphclaw__find_graph_entities",
+          "graphclaw__query_knowledge_graph",
+          "graphclaw__get_graph_evidence",
+          "graphclaw__discover_eia_documents",
+          "graphclaw__discover_sec_documents",
+          "graphclaw__get_document_progress",
+          "graphclaw__get_processing_statistics",
+          "graphclaw__mark_document_stage",
+          "graphclaw__get_ontology_gaps",
+          "graphclaw__get_compatible_ontology_versions"
+        ]
+      }
+    }
+  },
+  "mcp": {
+    "servers": {
+      "graphclaw": {
+        "command": "__GRAPHCLAW_ROOT__/.venv/bin/python",
+        "args": [
+          "-m",
+          "backend.mcp_server.server"
+        ],
+        "cwd": "__GRAPHCLAW_ROOT__",
+        "toolFilter": {
+          "include": [
+            "build_knowledge_graph",
+            "claim_table_recovery",
+            "discover_eia_documents",
+            "discover_sec_documents",
+            "fail_table_recovery",
+            "finalize_document",
+            "find_graph_entities",
+            "get_active_ontology",
+            "get_compatible_ontology_versions",
+            "get_document_inventory",
+            "get_document_progress",
+            "get_document_status",
+            "get_document_text_block",
+            "get_extracted_entities",
+            "get_extraction_statistics",
+            "get_graph_evidence",
+            "get_graph_schema",
+            "get_graph_statistics",
+            "get_graphclaw_status",
+            "get_ontology_gaps",
+            "get_ontology_proposal",
+            "get_ontology_schema",
+            "get_ontology_status",
+            "get_processing_statistics",
+            "list_document_sections",
+            "list_document_tables",
+            "list_financial_documents",
+            "list_ontology_documents",
+            "list_ontology_proposals",
+            "list_pending_recoveries",
+            "maintain_recovery_queue",
+            "mark_document_stage",
+            "prepare_table_recovery",
+            "process_document",
+            "process_pending_documents",
+            "query_knowledge_graph",
+            "read_document_section",
+            "read_document_table",
+            "save_extracted_entities",
+            "save_extracted_relationships",
+            "submit_ontology_proposal",
+            "submit_table_recovery",
+            "validate_knowledge_graph",
+            "validate_ontology_proposal"
+          ]
+        },
+        "requestTimeoutMs": 600000,
+        "connectionTimeoutMs": 30000
+      },
+      "graphclaw_approval": {
+        "command": "__GRAPHCLAW_ROOT__/.venv/bin/python",
+        "args": [
+          "-m",
+          "backend.mcp_server.approval_server"
+        ],
+        "cwd": "__GRAPHCLAW_ROOT__",
+        "toolFilter": {
+          "include": [
+            "approve_ontology_proposal",
+            "reject_ontology_proposal"
+          ]
+        },
+        "requestTimeoutMs": 120000,
+        "connectionTimeoutMs": 30000
+      }
+    }
+  },
+  "plugins": {
+    "entries": {
+      "openshell": {
+        "enabled": true,
+        "config": {
+          "mode": "mirror",
+          "gateway": "openshell",
+          "autoProviders": false,
+          "from": "nvcr.io/nvidia/base/ubuntu:24.04",
+          "remoteAgentWorkspaceDir": "/sandbox/agent"
+        }
+      }
+    }
+  }
+}
