@@ -12,6 +12,7 @@ from backend.acquisition.models import FinancialDocument
 
 
 DOWNLOAD_DIR = Path("/sandbox/downloads")
+CIK_HISTORY_PATH = Path("/sandbox/sec_cik_history.json")
 
 
 def create_downloader():
@@ -39,6 +40,7 @@ def discover(args):
         acquisition = SECAcquisition(
             registry=None,
             downloader=downloader,
+            cik_history_path=CIK_HISTORY_PATH,
         )
 
         documents = acquisition.discover_documents(

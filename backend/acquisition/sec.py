@@ -7,6 +7,8 @@ import os
 import time
 from datetime import date
 from urllib.parse import quote
+from pathlib import Path
+import tempfile
 
 import httpx
 
@@ -55,6 +57,10 @@ ARCHIVES_BASE = (
     "https://www.sec.gov/Archives/edgar/data"
 )
 
+COMPANY_TICKERS_URL = (
+    "https://www.sec.gov/files/company_tickers.json"
+)
+
 
 class SECAcquisition:
     """Discover and acquire SEC financial filings."""
@@ -64,6 +70,7 @@ class SECAcquisition:
         registry: DocumentRegistry,
         downloader: DocumentDownloader | None = None,
         client: httpx.Client | None = None,
+        cik_history_path: Path | None = None,
     ) -> None:
 
         self.registry = registry
@@ -74,6 +81,8 @@ class SECAcquisition:
         )
 
         self.client = client
+        self.cik_history_path = cik_history_path
+        self._ticker_registry = None
 
     def get_headers(self) -> dict[str, str]:
         """Return SEC-compliant request headers."""
@@ -99,9 +108,157 @@ class SECAcquisition:
             "Accept-Encoding": "gzip, deflate",
         }
 
+    @staticmethod
+    def normalize_cik(value: str | int) -> str:
+        """Normalize a SEC CIK to ten digits."""
+
+        value = str(value).strip()
+
+        if not value.isascii() or not value.isdigit():
+            raise ValueError(f"Invalid SEC CIK: {value}")
+
+        if not 0 < int(value) < 10**10:
+            raise ValueError(f"Invalid SEC CIK: {value}")
+
+        return value.zfill(10)
+
+    def get_company_tickers(self) -> dict:
+        """Retrieve the current SEC ticker registry."""
+
+        if self._ticker_registry is not None:
+            return self._ticker_registry
+
+        owns_client = self.client is None
+
+        client = self.client or httpx.Client(
+            timeout=60,
+            follow_redirects=False,
+        )
+
+        try:
+            time.sleep(0.5)
+
+            response = client.get(
+                COMPANY_TICKERS_URL,
+                headers=self.get_headers(),
+                follow_redirects=False,
+            )
+
+            response.raise_for_status()
+
+            payload = response.json()
+
+            if not isinstance(payload, dict) or not payload:
+                raise ValueError(
+                    "Invalid SEC company ticker registry."
+                )
+
+            self._ticker_registry = payload
+
+            return payload
+
+        finally:
+            if owns_client:
+                client.close()
+
+    def load_cik_history(self) -> dict:
+        """Load previously discovered company identifiers."""
+
+        if (
+            self.cik_history_path is None
+            or not self.cik_history_path.exists()
+        ):
+            return {}
+
+        history = json.loads(
+            self.cik_history_path.read_text(
+                encoding="utf-8"
+            )
+        )
+
+        if not isinstance(history, dict):
+            raise ValueError("Invalid CIK history.")
+
+        return history
+
+    def save_cik_history(self, history: dict) -> None:
+        """Persist company identifiers for future discovery."""
+
+        if self.cik_history_path is None:
+            return
+
+        path = self.cik_history_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+
+            json.dump(history, temporary, indent=2)
+
+        try:
+            temporary_path.replace(path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+
+    def resolve_company_ciks(
+        self,
+        ticker: str,
+    ) -> list[str]:
+        """Resolve current and historical SEC identifiers."""
+
+        ticker = ticker.upper()
+
+        if ticker not in COMPANIES:
+            raise ValueError(
+                f"Unsupported company: {ticker}"
+            )
+
+        registry = self.get_company_tickers()
+
+        current_ciks = [
+            self.normalize_cik(entry["cik_str"])
+            for entry in registry.values()
+            if entry["ticker"].upper() == ticker
+        ]
+
+        if not current_ciks:
+            raise ValueError(
+                f"SEC ticker registry contains no "
+                f"current CIK for {ticker}."
+            )
+
+        history = self.load_cik_history()
+
+        historical_ciks = [
+            self.normalize_cik(cik)
+            for cik in history.get(ticker, [])
+        ]
+
+        original_cik = self.normalize_cik(
+            COMPANIES[ticker]["cik"]
+        )
+
+        ciks = list(dict.fromkeys(
+            current_ciks
+            + historical_ciks
+            + [original_cik]
+        ))
+
+        history[ticker] = ciks
+
+        self.save_cik_history(history)
+
+        return ciks
+
     def get_submissions(
         self,
         ticker: str,
+        cik: str | None = None,
     ) -> dict:
         """Retrieve a company's SEC submissions."""
 
@@ -112,7 +269,9 @@ class SECAcquisition:
                 f"Unsupported company: {ticker}"
             )
 
-        cik = COMPANIES[ticker]["cik"]
+        cik = self.normalize_cik(
+            cik or COMPANIES[ticker]["cik"]
+        )
 
         url = (
             f"{SUBMISSIONS_BASE}/CIK{cik}.json"
@@ -153,6 +312,7 @@ class SECAcquisition:
         forms: tuple[str, ...] = ("10-K", "10-Q"),
         latest_only: bool = True,
         start_date: date | None = None,
+        cik: str | None = None,
     ) -> list[FinancialDocument]:
         """Convert SEC filing metadata into documents."""
 
@@ -165,7 +325,16 @@ class SECAcquisition:
 
         company = COMPANIES[ticker]
 
-        cik = company["cik"]
+        cik = self.normalize_cik(
+            cik or submissions.get("cik") or company["cik"]
+        )
+
+        if submissions.get("cik") is not None:
+            if self.normalize_cik(submissions["cik"]) != cik:
+                raise ValueError(
+                    "SEC submissions CIK does not match "
+                    "the requested company identifier."
+                )
 
         company_name = (
             submissions.get("name")
@@ -335,7 +504,7 @@ class SECAcquisition:
         latest_only: bool = True,
         start_date: date | None = None,
     ) -> list[FinancialDocument]:
-        """Discover filings across selected companies."""
+        """Discover filings across current and historical CIKs."""
 
         if start_date and start_date > as_of:
             raise ValueError(
@@ -344,19 +513,61 @@ class SECAcquisition:
 
         documents = []
 
-        for ticker in dict.fromkeys(tickers):
+        for ticker in dict.fromkeys(
+            ticker.upper() for ticker in tickers
+        ):
+            company_documents = []
 
-            submissions = self.get_submissions(
-                ticker
+            ciks = self.resolve_company_ciks(ticker)
+
+            for cik in ciks:
+
+                submissions = self.get_submissions(
+                    ticker=ticker,
+                    cik=cik,
+                )
+
+                discovered = self.parse_submissions(
+                    ticker=ticker,
+                    submissions=submissions,
+                    as_of=as_of,
+                    latest_only=False,
+                    start_date=start_date,
+                    cik=cik,
+                )
+
+                company_documents.extend(discovered)
+
+            company_documents.sort(
+                key=lambda doc: doc.publication_date,
+                reverse=True,
             )
 
-            company_documents = self.parse_submissions(
-                ticker=ticker,
-                submissions=submissions,
-                as_of=as_of,
-                latest_only=latest_only,
-                start_date=start_date,
+            unique_documents = {}
+
+            for document in company_documents:
+                unique_documents.setdefault(
+                    document.document_id,
+                    document,
+                )
+
+            company_documents = list(
+                unique_documents.values()
             )
+
+            if latest_only:
+
+                selected = {}
+
+                for document in company_documents:
+                    selected.setdefault(
+                        document.document_type,
+                        document,
+                    )
+
+                company_documents = list(
+                    selected.values()
+                )
 
             documents.extend(company_documents)
 

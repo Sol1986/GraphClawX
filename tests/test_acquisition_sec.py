@@ -195,10 +195,7 @@ def test_unsupported_company(acquisition):
         )
 
 
-def test_discover_documents(
-    acquisition,
-    monkeypatch,
-):
+def test_discover_documents(acquisition, monkeypatch):
 
     monkeypatch.setenv(
         "SEC_USER_AGENT",
@@ -206,6 +203,21 @@ def test_discover_documents(
     )
 
     def handler(request):
+
+        if request.url.path == "/files/company_tickers.json":
+
+            assert request.url.host == "www.sec.gov"
+
+            return httpx.Response(
+                200,
+                json={
+                    "0": {
+                        "cik_str": 34088,
+                        "ticker": "XOM",
+                        "title": "Exxon Mobil Corporation",
+                    }
+                },
+            )
 
         assert request.url.host == "data.sec.gov"
 
@@ -230,3 +242,142 @@ def test_discover_documents(
         )
 
     assert len(documents) == 2
+
+
+def test_changed_company_cik(acquisition, monkeypatch):
+
+    monkeypatch.setenv(
+        "SEC_USER_AGENT",
+        "GraphClaw Research test@research.org",
+    )
+
+    from copy import deepcopy
+
+    historical = deepcopy(SUBMISSIONS)
+    historical["cik"] = "0000034088"
+
+    recent = historical["filings"]["recent"]
+
+    # Remove Q3 from the historical reporting entity.
+    for column in recent.values():
+        column.pop(0)
+
+    current = {
+        "cik": "0002115436",
+        "name": "ExxonMobil Holdings Corporation",
+        "filings": {
+            "recent": {
+                "form": ["10-Q"],
+                "accessionNumber": [
+                    "0002115436-26-000020"
+                ],
+                "filingDate": ["2026-11-02"],
+                "reportDate": ["2026-09-30"],
+                "primaryDocument": ["xom-20260930.htm"],
+            }
+        },
+    }
+
+    def handler(request):
+
+        if request.url.path == "/files/company_tickers.json":
+            return httpx.Response(
+                200,
+                json={
+                    "0": {
+                        "cik_str": 2115436,
+                        "ticker": "XOM",
+                        "title": "ExxonMobil Holdings Corporation",
+                    }
+                },
+            )
+
+        if request.url.path == "/submissions/CIK0002115436.json":
+            return httpx.Response(200, json=current)
+
+        if request.url.path == "/submissions/CIK0000034088.json":
+            return httpx.Response(200, json=historical)
+
+        raise AssertionError(f"Unexpected URL: {request.url}")
+
+    with httpx.Client(
+        transport=httpx.MockTransport(handler)
+    ) as client:
+
+        acquisition.client = client
+
+        documents = acquisition.discover_documents(
+            tickers=["XOM"],
+            as_of=date(2026, 12, 22),
+        )
+
+    assert len(documents) == 2
+
+    quarterly = next(
+        doc for doc in documents
+        if doc.document_type == DocumentType.FORM_10Q
+    )
+
+    annual = next(
+        doc for doc in documents
+        if doc.document_type == DocumentType.FORM_10K
+    )
+
+    assert quarterly.cik == "0002115436"
+    assert annual.cik == "0000034088"
+
+    assert quarterly.reporting_period_end == date(
+        2026, 9, 30
+    )
+
+    assert str(quarterly.source_url) == (
+        "https://www.sec.gov/Archives/edgar/data/"
+        "2115436/000211543626000020/xom-20260930.htm"
+    )
+
+
+def test_cik_history_persistence(acquisition, tmp_path):
+
+    acquisition.cik_history_path = (
+        tmp_path / "sec_cik_history.json"
+    )
+
+    acquisition._ticker_registry = {
+        "0": {
+            "ticker": "XOM",
+            "cik_str": 2115436,
+        }
+    }
+
+    assert acquisition.resolve_company_ciks("XOM") == [
+        "0002115436",
+        "0000034088",
+    ]
+
+    # Simulate another future reporting entity change.
+    acquisition._ticker_registry = {
+        "0": {
+            "ticker": "XOM",
+            "cik_str": 9999999,
+        }
+    }
+
+    assert acquisition.resolve_company_ciks("XOM") == [
+        "0009999999",
+        "0002115436",
+        "0000034088",
+    ]
+
+
+def test_missing_current_cik(acquisition):
+
+    acquisition._ticker_registry = {
+        "0": {
+            "ticker": "CVX",
+            "cik_str": 93410,
+        }
+    }
+
+    with pytest.raises(ValueError, match="no current CIK"):
+
+        acquisition.resolve_company_ciks("XOM")

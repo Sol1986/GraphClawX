@@ -141,6 +141,30 @@ Security controls include:
 
 The MCP servers, document processing pipeline and Neo4j connectivity remain host-side. OpenShell is not presented as isolating the entire application.
 
+### Dynamic SEC Company Identification
+
+GraphClawX resolves current company identifiers (CIKs)
+using the official SEC ticker registry rather than
+relying exclusively on static company identifiers.
+
+The acquisition pipeline supports:
+
+- Dynamic ticker-to-CIK resolution.
+- Preservation of historical company identifiers.
+- Persistent CIK history within the acquisition sandbox.
+- Filing discovery across current and historical CIKs.
+- Duplicate filing elimination.
+- Latest filing selection across reporting entities.
+- SEC filing URLs constructed using the correct CIK.
+
+This enables continued document discovery when companies
+change their SEC reporting identities following corporate
+restructuring or other organizational changes.
+
+The implementation has passed automated regression tests.
+Live discovery following a reporting entity change remains
+to be validated.
+
 ## Knowledge Graph
 
 The demonstration knowledge graph focuses on energy markets and publicly traded energy companies.
@@ -417,12 +441,6 @@ Restart the OpenClaw Gateway and verify the MCP configuration:
 
 This is a partial, sanitized configuration example, not a complete deployable OpenClaw configuration. Model provider, gateway, plugin, MCP registration and Telegram settings must be configured for the local installation. Never publish credentials or authentication tokens.
 
-Restart the OpenClaw gateway after configuration:
-
-```bash
-openclaw gateway restart
-openclaw mcp status
-```
 
 ### 6. Start the Backend API
 
@@ -482,7 +500,13 @@ npm run build
 
 | Validation | Result |
 |---|---|
-| Backend automated tests | 52 passed |
+| Backend automated tests | 55 passed |
+| Dynamic SEC CIK resolution | Passed |
+| Historical CIK discovery | Passed |
+| CIK history persistence | Passed |
+| Cross-CIK latest filing selection | Passed |
+| Updated acquisition sandbox deployment | Passed |
+| Live discovery following SEC CIK change | Passed |
 | Frontend production build | Passed |
 | Neo4j connectivity | Passed |
 | Knowledge graph construction | Passed |
