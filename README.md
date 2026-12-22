@@ -96,12 +96,12 @@ The agent uses seven specialized skills:
 | graph-reasoning | Answer financial questions using graph evidence. |
 | table-recovery | Recover and validate financial table information. |
 
-GraphClawX exposes 44 MCP tools across two servers:
+GraphClawX exposes 46 MCP tools across two servers:
 
-- GraphClawX MCP Server: 42 operational tools.
+- GraphClawX MCP Server: 44 operational tools.
 - Ontology Approval MCP Server: 2 approval and rejection tools.
 
-This separation supports a human-governed ontology management workflow. Registered tool counts are from the initial implementation; the demonstration also expanded access to two existing read-only tools:
+This separation supports a human-governed ontology management workflow. The operational server includes two dedicated read-only tools for ontology gap investigation and version compatibility:
 
 | MCP tool | Purpose |
 |---|---|
@@ -401,6 +401,20 @@ Configure the OpenShell plugin in mirror mode. The demonstrated runtime workspac
 
 Configure explicit per-server MCP tool inclusion filters and sandbox permissions (`tools.sandbox.tools.alsoAllow`). Include `get_ontology_gaps` and `get_compatible_ontology_versions` in the operational server filter and permit their corresponding runtime callable names in the sandbox. Preserve the other required operational tools and keep approval capabilities separate. Inspect the actual registered callable names before configuring permissions. Do not use unrestricted tool access or enable elevated execution to resolve permission errors.
 
+A sanitized OpenClaw configuration example is provided in
+[examples/openclaw.config.example.json](examples/openclaw.config.example.json).
+
+Replace `__GRAPHCLAW_ROOT__` with the absolute path to your
+cloned repository. Merge the provided settings into your existing
+OpenClaw configuration while preserving your own authentication,
+model provider and channel settings.
+
+Restart the OpenClaw Gateway and verify the MCP configuration:
+
+    openclaw gateway restart
+    openclaw mcp doctor
+    openclaw mcp status
+
 This is a partial, sanitized configuration example, not a complete deployable OpenClaw configuration. Model provider, gateway, plugin, MCP registration and Telegram settings must be configured for the local installation. Never publish credentials or authentication tokens.
 
 Restart the OpenClaw gateway after configuration:
@@ -505,6 +519,33 @@ GraphClawX is a functional hackathon prototype rather than a production financia
 - Fresh-machine installation has not been independently validated.
 - The populated knowledge graph, financial documents, local registry and generated ontology artifacts are not included in the repository.
 - Weekly automation is configured but disabled to control model consumption.
+
+## Reproduce the Demonstration
+
+The [GraphClawX Demonstration Walkthrough](docs/DEMO_WALKTHROUGH.md)
+provides step-by-step instructions and ready-to-use OpenClaw prompts
+for reproducing the hackathon demonstration.
+
+The walkthrough covers:
+
+- Secure financial document acquisition.
+- Financial document parsing and table recovery.
+- Evidence-backed ontology generation.
+- Human approval and ontology activation.
+- Entity and relationship extraction.
+- Neo4j knowledge graph construction and validation.
+- Ontology gap investigation and evolution.
+- Targeted extraction using an evolved ontology.
+- Incremental financial document processing.
+- Cross-document financial reasoning.
+- Optional scheduled updates and Telegram reporting.
+
+GraphClawX builds its knowledge graph dynamically from public
+financial documents. No prebuilt ontology, database export or
+private financial dataset is required.
+
+Generated ontologies and graph statistics may vary depending on
+the selected model and available source documents.
 
 ## Future Development
 
