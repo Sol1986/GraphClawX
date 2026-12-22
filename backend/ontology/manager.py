@@ -13,6 +13,12 @@ from backend.ontology.models import (
     OntologyDefinition,
     OntologyStatus,
     OntologyApproval,
+    EntityTypeDefinition,
+    RelationshipTypeDefinition,
+    OntologySourceDocument,
+    OntologyChange,
+    CompetencyQuestion,
+    ChangeType,
 )
 
 from backend.ontology.storage import (
@@ -608,6 +614,130 @@ class OntologyManager:
             ontology,
             result,
         )
+    def build_extension(
+        self,
+        base_version: str,
+        new_version: str,
+        changes: list[OntologyChange],
+        entity_types: list[EntityTypeDefinition] | None = None,
+        relationship_types: list[RelationshipTypeDefinition] | None = None,
+        source_documents: list[OntologySourceDocument] | None = None,
+        competency_questions: list[CompetencyQuestion] | None = None,
+    ) -> OntologyDefinition:
+
+        active = self.get_active()
+
+        if active is None:
+            raise OntologyManagerError(
+                "No active ontology to extend."
+            )
+
+        if active.version != base_version:
+            raise OntologyManagerError(
+                f"Active ontology is {active.version}, "
+                f"not {base_version}."
+            )
+
+        entity_types = entity_types or []
+        relationship_types = relationship_types or []
+        source_documents = source_documents or []
+        competency_questions = competency_questions or []
+
+        if not entity_types and not relationship_types:
+            raise OntologyManagerError(
+                "At least one new entity or relationship "
+                "type is required."
+            )
+
+        existing_entities = {
+            item.name for item in active.entity_types
+        }
+
+        existing_relationships = {
+            item.name for item in active.relationship_types
+        }
+
+        for item in entity_types:
+            if item.name in existing_entities:
+                raise OntologyManagerError(
+                    f"Entity type already exists: {item.name}"
+                )
+            existing_entities.add(item.name)
+
+        for item in relationship_types:
+            if item.name in existing_relationships:
+                raise OntologyManagerError(
+                    f"Relationship type already exists: {item.name}"
+                )
+            existing_relationships.add(item.name)
+
+        expected_changes = {
+            (ChangeType.ADD_ENTITY_TYPE, item.name)
+            for item in entity_types
+        } | {
+            (ChangeType.ADD_RELATIONSHIP_TYPE, item.name)
+            for item in relationship_types
+        }
+
+        supplied_changes = {
+            (change.change_type, change.target)
+            for change in changes
+        }
+
+        if (
+            supplied_changes != expected_changes
+            or len(changes) != len(expected_changes)
+            or any(
+                change.breaking_change
+                or change.migration_required
+                for change in changes
+            )
+        ):
+            raise OntologyManagerError(
+                "Changes must describe exactly the new "
+                "entity and relationship types."
+            )
+
+        payload = active.model_dump()
+
+        payload.update({
+            "version": new_version,
+            "parent_version": active.version,
+            "status": OntologyStatus.PROPOSED,
+            "approval": None,
+            "changes": [
+                item.model_dump() for item in changes
+            ],
+        })
+
+        payload["entity_types"].extend(
+            item.model_dump() for item in entity_types
+        )
+
+        payload["relationship_types"].extend(
+            item.model_dump() for item in relationship_types
+        )
+
+        existing_sources = {
+            (item.document_id, item.content_hash)
+            for item in active.source_documents
+        }
+
+        for item in source_documents:
+            key = (item.document_id, item.content_hash)
+
+            if key not in existing_sources:
+                payload["source_documents"].append(
+                    item.model_dump()
+                )
+                existing_sources.add(key)
+
+        payload["competency_questions"].extend(
+            item.model_dump()
+            for item in competency_questions
+        )
+
+        return OntologyDefinition.model_validate(payload)
 
     # ========================================================
     # Submit a proposal

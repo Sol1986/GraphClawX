@@ -495,3 +495,29 @@ class OntologyDefinition(OntologyModel):
             )
 
         return self
+    
+class OntologyExtension(OntologyModel):
+
+    base_version: str
+
+    new_version: str
+
+    entity_types: list[EntityTypeDefinition] = Field(
+        default_factory=list
+    )
+
+    relationship_types: list[RelationshipTypeDefinition] = Field(
+        default_factory=list
+    )
+
+    source_documents: list[OntologySourceDocument] = Field(
+        default_factory=list
+    )
+
+    competency_questions: list[CompetencyQuestion] = Field(
+        default_factory=list
+    )
+
+    changes: list[OntologyChange] = Field(
+        min_length=1
+    )

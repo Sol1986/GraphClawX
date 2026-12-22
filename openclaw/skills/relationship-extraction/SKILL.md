@@ -51,13 +51,28 @@ Follow the GraphClawX operating rules in AGENTS.md.
 
 Before extracting relationships:
 
-1. Retrieve the active approved ontology.
-2. Record its version.
+1. Call MCP.graphclaw.getActiveOntology with
+   mode="summary".
+2. Confirm that an approved active ontology exists
+   and record its version.
 3. Retrieve extraction statistics.
 4. Confirm that extracted entities exist.
 5. Identify the requested source documents.
-6. Review the approved relationship definitions.
-7. Review the ontology competency questions.
+6. Identify relevant relationship types from the
+   ontology summary.
+7. Retrieve each required relationship definition
+   using mode="filtered" and relationship_types
+   containing one exact relationship type name.
+8. Review the complete relationship definition
+   before extracting relationships of that type.
+9. Prioritize the requested document scope and
+   available competency questions.
+
+Never guess relationship properties, endpoint
+types, direction or cardinality constraints.
+
+If a required definition cannot be retrieved,
+stop the affected extraction and report the issue.
 
 If no approved ontology exists, stop.
 
@@ -332,7 +347,16 @@ proposal and explicit operator approval.
 
 Process one document at a time.
 
-Retrieve the active ontology once per execution.
+Retrieve the active ontology summary once per execution.
+
+Retrieve complete relationship definitions individually
+using filtered mode as needed.
+
+Reuse retrieved definitions while the active ontology
+version remains unchanged.
+
+Do not retrieve the complete ontology during routine
+relationship extraction.
 
 Reuse previously retrieved entity identifiers
 and source evidence within the current session.

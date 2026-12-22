@@ -647,6 +647,22 @@ class OntologyContentPreparation:
                 and cell.raw_text
             ][:12]
 
+            row_label_preview = list(dict.fromkeys(
+                cell.raw_text.strip()[:100]
+                for cell in table.cells
+                if not cell.uncertain
+                and not cell.is_column_header
+                and cell.raw_text.strip()
+                and (
+                    cell.is_row_header
+                    or cell.column_index == 0
+                )
+                and any(
+                    char.isalpha()
+                    for char in cell.raw_text
+                )
+            ))[:8]
+
             items.append({
                 "table_id": table.table_id,
                 "title": table.title,
@@ -672,6 +688,7 @@ class OntologyContentPreparation:
                     for cell in table.cells
                 ),
                 "header_preview": header_preview,
+                "row_label_preview": row_label_preview,
                 "pages": sorted({
                     reference.page_number
                     for reference in table.provenance

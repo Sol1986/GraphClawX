@@ -19,7 +19,10 @@ from backend.parsing.table_recovery import (
     RecoveryRequest,
     RecoverySubmission,
 )
-from backend.ontology.models import OntologyDefinition
+from backend.ontology.models import (
+    OntologyDefinition,
+    OntologyExtension,
+)
 
 from backend.ontology.manager import OntologyManager
 
@@ -815,36 +818,46 @@ def get_document_text_block(
 # Tool 22: Validate ontology proposal
 # ============================================================
 
-
 @mcp.tool
 def validate_ontology_proposal(
-    ontology: OntologyDefinition,
+    ontology: OntologyDefinition | None = None,
+    extension: OntologyExtension | None = None,
 ) -> dict:
     """
-    Validate a complete draft ontology without saving it.
+    Validate an ontology proposal without saving it.
 
-    Checks entity definitions, relationship endpoints,
-    property data types, identity rules, source
-    documents, exact evidence excerpts and lifecycle
-    compatibility.
+    For initial ontology creation, supply the complete
+    ontology using the ontology argument.
 
-    The ontology must have proposed status and no
-    approval metadata.
+    For ontology evolution, supply only the new
+    definitions, evidence and changes using the
+    extension argument.
 
-    Supply the complete ontology inside the ontology
-    argument.
+    Supply exactly one argument.
 
-    Use returned validation errors to correct the
-    proposal. Warnings do not automatically block
-    submission.
-
-    Successful validation does not approve or activate
-    the ontology.
+    Successful validation does not approve, save
+    or activate the ontology.
     """
 
-    result = get_ontology_manager().validate_proposal(
-        ontology
-    )
+    if (ontology is None) == (extension is None):
+        raise ValueError(
+            "Supply exactly one of ontology or extension."
+        )
+
+    manager = get_ontology_manager()
+
+    if extension is not None:
+        ontology = manager.build_extension(
+            base_version=extension.base_version,
+            new_version=extension.new_version,
+            changes=extension.changes,
+            entity_types=extension.entity_types,
+            relationship_types=extension.relationship_types,
+            source_documents=extension.source_documents,
+            competency_questions=extension.competency_questions,
+        )
+
+    result = manager.validate_proposal(ontology)
 
     return result.model_dump(mode="json")
 
@@ -853,24 +866,28 @@ def validate_ontology_proposal(
 # Tool 23: Submit ontology proposal
 # ============================================================
 
-
 @mcp.tool
 def submit_ontology_proposal(
-    ontology: OntologyDefinition,
+    ontology: OntologyDefinition | None = None,
+    extension: OntologyExtension | None = None,
 ) -> dict:
     """
-    Submit a complete ontology for human review.
+    Submit an ontology proposal for human review.
 
-    Python validates the ontology, assigns lifecycle
-    metadata and persists valid proposals.
+    For initial ontology creation, supply the complete
+    ontology using the ontology argument.
 
-    Invalid proposals are not saved. Use returned
-    validation issues to correct the proposal.
+    For ontology evolution, supply only the new
+    definitions, evidence and changes using the
+    extension argument.
 
-    Initial ontology proposals must use version 1.0.0.
+    Supply exactly one argument.
 
-    Evolution proposals must extend the currently
-    active ontology and document their changes.
+    Python constructs the evolved ontology from the
+    active version, preserves existing definitions,
+    validates it and persists valid proposals.
+
+    Invalid proposals are not saved.
 
     This tool cannot approve or activate an ontology.
 
@@ -878,10 +895,25 @@ def submit_ontology_proposal(
     identifier and wait for human approval.
     """
 
-    return get_ontology_manager().submit_proposal(
-        ontology
-    )
+    if (ontology is None) == (extension is None):
+        raise ValueError(
+            "Supply exactly one of ontology or extension."
+        )
 
+    manager = get_ontology_manager()
+
+    if extension is not None:
+        ontology = manager.build_extension(
+            base_version=extension.base_version,
+            new_version=extension.new_version,
+            changes=extension.changes,
+            entity_types=extension.entity_types,
+            relationship_types=extension.relationship_types,
+            source_documents=extension.source_documents,
+            competency_questions=extension.competency_questions,
+        )
+
+    return manager.submit_proposal(ontology)
 
 # ============================================================
 # Tool 24: List ontology proposals
@@ -956,38 +988,136 @@ def get_ontology_proposal(
 
 
 @mcp.tool
-def get_active_ontology() -> dict:
+def get_active_ontology(
+    mode: str = "full",
+    entity_types: list[str] | None = None,
+    relationship_types: list[str] | None = None,
+) -> dict:
     """
-    Retrieve the currently approved and active ontology.
+    Retrieve the currently approved active ontology.
 
-    The active ontology is the authoritative schema
-    for entity extraction, relationship extraction
-    and knowledge graph construction.
+    Modes:
+    - full: Return the complete ontology.
+    - summary: Return ontology metadata, entity names,
+      relationship names, descriptions and constraints.
+    - filtered: Return complete definitions of selected
+      entity or relationship types, including properties,
+      identity rules and extraction guidance.
 
-    If no ontology has been approved, return
-    no_active_ontology.
+    Use summary first for large ontologies, then filtered
+    mode to retrieve definitions in small batches.
 
-    Never treat a pending proposal as an approved
-    ontology.
+    This tool never returns pending ontology proposals.
     """
+
+    if mode not in {"full", "summary", "filtered"}:
+        raise ValueError(
+            "Mode must be full, summary or filtered."
+        )
+
+    if mode != "filtered" and (
+        entity_types is not None
+        or relationship_types is not None
+    ):
+        raise ValueError(
+            "Type filters require filtered mode."
+        )
 
     ontology = get_ontology_manager().get_active()
 
     if ontology is None:
-
         return {
             "status": "no_active_ontology",
             "ontology": None,
         }
 
-    return {
-        "status": "active",
-        "version": ontology.version,
-        "ontology": ontology.model_dump(
-            mode="json"
-        ),
+    if mode == "full":
+        return {
+            "status": "active",
+            "version": ontology.version,
+            "ontology": ontology.model_dump(mode="json"),
+        }
+
+    if mode == "summary":
+        return {
+            "status": "active",
+            "mode": "summary",
+            "ontology_id": ontology.ontology_id,
+            "version": ontology.version,
+            "name": ontology.name,
+            "domain": ontology.domain,
+            "entity_type_count": len(ontology.entity_types),
+            "relationship_type_count": len(
+                ontology.relationship_types
+            ),
+            "entity_types": [
+                {
+                    "name": item.name,
+                    "description": item.description,
+                }
+                for item in ontology.entity_types
+            ],
+            "relationship_types": [
+                {
+                    "name": item.name,
+                    "description": item.description,
+                    "constraints": [
+                        constraint.model_dump(mode="json")
+                        for constraint in item.constraints
+                    ],
+                }
+                for item in ontology.relationship_types
+            ],
+        }
+
+    requested_entities = set(entity_types or [])
+    requested_relationships = set(relationship_types or [])
+
+    if not requested_entities and not requested_relationships:
+        raise ValueError(
+            "Filtered mode requires at least one "
+            "entity or relationship type name."
+        )
+
+    available_entities = {
+        item.name for item in ontology.entity_types
     }
 
+    available_relationships = {
+        item.name for item in ontology.relationship_types
+    }
+
+    unknown_entities = (
+        requested_entities - available_entities
+    )
+
+    unknown_relationships = (
+        requested_relationships - available_relationships
+    )
+
+    if unknown_entities or unknown_relationships:
+        raise ValueError(
+            f"Unknown entity types: "
+            f"{sorted(unknown_entities)}; "
+            f"Unknown relationship types: "
+            f"{sorted(unknown_relationships)}"
+        )
+
+    return {
+        "status": "active",
+        "mode": "filtered",
+        "version": ontology.version,
+        "entity_types": [
+            item.model_dump(mode="json")
+            for item in ontology.entity_types
+            if item.name in requested_entities
+        ],
+        "relationship_types": [
+            item.model_dump(mode="json")
+            for item in ontology.relationship_types
+            if item.name in requested_relationships
+        ],
+    }
 
 
 # ============================================================

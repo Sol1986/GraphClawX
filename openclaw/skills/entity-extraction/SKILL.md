@@ -55,14 +55,32 @@ Read AGENTS.md for the GraphClawX operating rules.
 
 Before extracting anything:
 
-1. Retrieve the active ontology.
-2. Confirm that it is approved.
+1. Call MCP.graphclaw.getActiveOntology with
+   mode="summary".
+2. Confirm that an approved active ontology exists.
 3. Record its version.
-4. Understand its entity definitions.
-5. Understand required and optional properties.
-6. Understand identity rules.
-7. Understand extraction guidance.
-8. Review its competency questions.
+4. Identify relevant entity types from the summary.
+5. Retrieve each required entity definition using
+   mode="filtered" and entity_types containing
+   one exact entity type name.
+6. Review its required and optional properties,
+   identity rules and extraction guidance before
+   extracting entities of that type.
+7. Prioritize the requested document scope and
+   available competency questions.
+
+Reuse retrieved definitions throughout the current
+execution while the active ontology version remains
+unchanged.
+
+Do not request the complete ontology during routine
+entity extraction.
+
+Never guess property names, identity rules or
+extraction requirements.
+
+If a required definition cannot be retrieved,
+stop the affected extraction and report the issue.
 
 If no approved ontology exists, stop and report
 that ontology approval is required.
@@ -84,6 +102,31 @@ defined in the active ontology.
 
 Do not claim exhaustive document coverage unless
 all relevant content has actually been inspected.
+
+### Extraction coverage requirements
+
+Before beginning extraction, establish a working coverage plan using the document inventory, available sections, validated tables, active ontology, and requested scope.
+
+For a complete SEC Form 10-K or Form 10-Q update, inspect the following content categories when present:
+
+- Consolidated income statements.
+- Consolidated balance sheets.
+- Consolidated cash flow statements.
+- Business segment and operating results.
+- Production, sales, and commodity information.
+- Material financial statement notes.
+- Management's Discussion and Analysis.
+- Material operational, corporate, contractual, and regulatory disclosures.
+
+For EIA reports, inspect the relevant supply, demand, production, inventory, price, historical, and forecast information.
+
+For each applicable content category, determine whether meaningful supported knowledge has been extracted, already exists for the same document revision, is not relevant to the approved ontology, or cannot be extracted because of a documented limitation.
+
+Use these coverage decisions to determine extraction completion.
+
+Do not consider a document complete after extracting only a representative sample of its financial information.
+
+These requirements do not require extracting every numerical cell, repeated disclosure, or immaterial detail.
 
 ## 5. Explore document content
 
@@ -152,6 +195,32 @@ names.
 Python generates the final entity identifier.
 
 Never invent final entity IDs.
+
+### Observation identity generation
+
+The extraction backend automatically constructs `observation_key` before property validation and entity identity resolution.
+
+Do not manually construct or submit `observation_key` for Observation entities. The backend generates it deterministically from the following ordered identity components:
+
+- `subject_key`
+- `metric_key`
+- `period_key`
+- `context_key`
+- `source_document_id`
+- `source_content_hash`
+- `occurrence_locator`
+
+All seven components must be provided as valid, nonempty strings and must follow the approved ontology definitions.
+
+The source document identifier and content hash must match the current extraction submission.
+
+Never invent placeholder values for identity components. If a required component cannot be established from source evidence or approved identity rules, do not submit the Observation. Report the unresolved extraction issue instead.
+
+The numerical value is excluded from Observation identity.
+
+Repeated submissions with identical identity components resolve to the same entity identifier. Conflicting numerical assertions must retain their distinct source-qualified occurrence locators.
+
+Always use the canonical entity identifiers returned by the backend when constructing relationships.
 
 ## 8. Financial information
 
@@ -272,6 +341,22 @@ Submit sequentially, not in parallel.
 
 Each submission must refer to one document revision.
 
+### Continuous batch processing
+
+The batch size applies to individual tool submissions, not to the total extraction scope.
+
+After each successful submission, identify the next unprocessed portion of the current document and continue extraction.
+
+Repeat document reading, entity extraction, submission, and validation until the required coverage is complete.
+
+When resuming interrupted extraction, inspect existing persisted entities and document progress. Reuse accepted records and continue with remaining content.
+
+Do not restart the entire extraction unnecessarily.
+
+Do not stop after the first successful batch or request operator permission to submit subsequent batches.
+
+If a genuine blocker prevents further processing, preserve accepted records and report the remaining coverage.
+
 ## 11. Review validation results
 
 After every submission, inspect:
@@ -387,5 +472,12 @@ Entity extraction does not authorize:
 
 Use only the authorized GraphClawX tools.
 
-Stop after completing entity extraction and reporting
-the results.
+When invoked as a standalone entity-extraction task, stop after completing the requested extraction scope and reporting the results.
+
+When invoked by the autonomous-update skill, return the completed extraction results to the parent workflow and immediately continue with its next applicable stage.
+
+The completion of this supporting skill does not terminate the autonomous update.
+
+The parent workflow provides authorization for subsequent relationship extraction and graph construction.
+
+Do not independently expand the requested scope or bypass ontology approval requirements.

@@ -135,10 +135,22 @@ If no active ontology exists:
 
 If an active ontology exists:
 
-- Retrieve the active ontology.
-- Preserve existing compatible definitions.
+- Call MCP.graphclaw.getActiveOntology with
+  mode="summary" to retrieve the active version
+  and available entity and relationship types.
+- Retrieve relevant complete definitions using
+  mode="filtered" with one exact entity or
+  relationship type name per request.
+- Retrieve only the definitions necessary to
+  investigate the representational gap.
+- Reuse retrieved definitions while the active
+  ontology version remains unchanged.
+- Do not retrieve or reconstruct the complete active
+  ontology for additive entity or relationship extensions.
 - Generate an additive evolution proposal only when
   supported by newly discovered evidence.
+- The backend preserves existing definitions and
+  assembles the complete evolved ontology.
 
 If a relevant proposal already exists, report its
 identifier instead of creating an unnecessary duplicate.
@@ -639,7 +651,33 @@ eia or sec, for the source field.
 Retrieve and follow the actual JSON schema returned
 by getOntologySchema.
 
-Assemble a complete OntologyDefinition.
+For initial ontology generation, assemble a complete
+OntologyDefinition.
+
+For additive evolution involving new entity types or
+relationship types, assemble an OntologyExtension
+using the extension argument exposed by the MCP tools.
+
+The extension contains:
+
+- base_version: Current active ontology version.
+- new_version: Proposed ontology version.
+- entity_types: New entity type definitions only.
+- relationship_types: New relationship type definitions only.
+- source_documents: Document revisions supporting the additions.
+- competency_questions: New competency questions, if applicable.
+- changes: Explicit evidence-backed change records.
+
+Include at least one new entity or relationship type.
+
+Every new definition must have a corresponding change
+record with the correct change type and target name.
+
+Do not include existing entity types, existing relationship
+types, approval metadata or the complete active ontology.
+
+The backend loads the active ontology, preserves its
+existing definitions and constructs the complete proposal.
 
 For the initial ontology:
 
@@ -680,12 +718,23 @@ Never invent concepts to satisfy a numerical target.
 
 ## 17. Validation and correction
 
-Submit the complete draft to:
+Invoke:
 
 MCP.graphclaw.validateOntologyProposal
 
-The tool expects the complete ontology inside
-the ontology argument.
+For initial ontology generation, supply the complete
+OntologyDefinition using the ontology argument.
+
+For additive entity or relationship type evolution,
+supply only the OntologyExtension using the extension
+argument.
+
+Supply exactly one of ontology or extension.
+
+The backend constructs and validates the complete
+evolved ontology when extension is supplied.
+
+Validation does not save, approve or activate an ontology.
 
 Inspect the structured validation response.
 
@@ -696,7 +745,8 @@ If validation fails:
 3. Retrieve additional evidence if necessary.
 4. Correct the actual underlying issue.
 5. Preserve valid definitions.
-6. Validate the corrected complete ontology.
+6. Validate the corrected ontology or extension using
+   the same argument as the original validation request.
 
 Do not remove valuable definitions merely to
 avoid correcting their evidence.
@@ -721,8 +771,22 @@ When validation succeeds, invoke:
 
 MCP.graphclaw.submitOntologyProposal
 
-Supply the complete validated ontology inside
-the ontology argument.
+For initial ontology generation, supply the complete
+validated ontology using the ontology argument.
+
+For additive entity or relationship type evolution,
+supply the validated extension using the extension
+argument.
+
+Supply exactly one of ontology or extension.
+
+The backend constructs, validates and persists the
+complete evolved ontology.
+
+Do not reconstruct or resend the complete active ontology
+when using the extension argument.
+
+Submission does not approve or activate the ontology.
 
 Inspect the structured response.
 
@@ -747,8 +811,14 @@ workflow and wait for human approval.
 ## 19. Ontology evolution
 
 When an approved ontology already exists, retrieve
-the active ontology before investigating new
-documents.
+its summary using mode="summary".
+
+Inspect relevant complete schema definitions using
+mode="filtered" with one exact entity or relationship
+type name per request.
+
+Reuse previously retrieved definitions if the
+active ontology version has not changed.
 
 Compare new document concepts against the
 existing ontology.
@@ -768,14 +838,43 @@ schema change.
 Only propose evolution when there is a meaningful
 representational gap supported by evidence.
 
-Supported additive changes include:
+### Compact ontology extensions
+
+Use the extension argument for:
 
 - New entity types.
 - New relationship types.
+
+Include only the new definitions, supporting source
+documents, relevant competency questions and
+corresponding change records.
+
+Do not reconstruct or resubmit existing definitions.
+
+The backend loads the active ontology and constructs
+the complete evolved ontology while preserving
+existing definitions.
+
+### Other additive changes
+
+Other potentially supported additive changes include:
+
 - New optional properties.
 - Additional compatible relationship constraints.
 - Expanded allowed values.
 - Improved extraction guidance.
+
+These changes are not currently supported by the
+compact extension mechanism.
+
+They require the existing complete OntologyDefinition
+submission mechanism using the ontology argument.
+
+If the complete ontology cannot be submitted within
+runtime limits, report the blocker to the operator.
+Do not bypass validation or silently discard definitions.
+
+### Evolution requirements
 
 Preserve existing identity rules, property types,
 units and relationship cardinalities.
@@ -791,7 +890,11 @@ this workflow.
 For an additive extension, normally increment
 the minor version.
 
-Set parent_version to the active version.
+Set base_version to the active version when using
+the extension argument.
+
+Set parent_version to the active version when using
+the complete ontology argument.
 
 Document every material change using the
 ontology change records.
@@ -799,13 +902,15 @@ ontology change records.
 Provide evidence explaining why the change
 is needed.
 
-Submit the complete evolved ontology, not just
-a partial schema patch.
+Validate and submit the proposal using the same
+argument as described in Sections 17 and 18.
 
-Do not autonomously activate the evolved ontology. Present the
-changes and wait for explicit operator approval. Continue using
-the existing active ontology until activation is verified.
+Do not autonomously activate the evolved ontology.
+Present the changes and wait for explicit operator
+approval.
 
+Continue using the existing active ontology until
+activation is verified.
 
 ## 20. Final report
 
@@ -871,8 +976,9 @@ MCP.graphclawApproval.approveOntologyProposal
 
 Arguments: proposal_id (exact reviewed ID), notes (optional
 operator-provided notes). Inspect the response, then retrieve
-MCP.graphclaw.getActiveOntology and verify the expected ontology
-ID and version. Report the outcome, active version, approval
+MCP.graphclaw.getActiveOntology with mode="summary"
+and verify the expected ontology_id and version.
+Report the outcome, active version, approval
 timestamp if available, and entity and relationship counts.
 If activation fails, report the failure without bypassing validation.
 

@@ -110,6 +110,36 @@ This separation supports a human-governed ontology management workflow. The oper
 
 Both tools must be included in the operational MCP server's tool filter and the sandbox tool allowlist. Their OpenClaw callable names are `MCP.graphclaw.getOntologyGaps` and `MCP.graphclaw.getCompatibleOntologyVersions`. Exposing existing tools does not increase the registered tool count.
 
+### Bounded Ontology Retrieval
+
+The existing `get_active_ontology` tool supports three retrieval modes:
+
+| Mode | Purpose |
+|---|---|
+| `full` | Retrieve the complete ontology for administrative and compatibility purposes. |
+| `summary` | Discover entity types, relationship types and relationship constraints. |
+| `filtered` | Retrieve complete definitions for selected entity or relationship types. |
+
+The agent retrieves a summary first and requests individual definitions as needed, reusing them while the active version remains unchanged. In a development measurement, summary retrieval reduced the serialized payload from 230,369 to 14,183 characters (93.8%). No additional MCP tools or permissions are required.
+
+### Intelligent Financial Table Discovery
+
+The existing `list_document_tables` MCP tool provides both column-header previews and representative financial row labels through `row_label_preview`.
+
+This enables OpenClaw to identify relevant financial tables without retrieving their complete contents, improving discovery of income statements, balance sheets, segment earnings, production volumes, refinery throughput and other financial disclosures.
+
+The enhancement was verified across all 59 detected tables in ExxonMobil's Q1 2025 Form 10-Q. It requires no additional MCP tools, model calls or sandbox permissions.
+
+Detailed table contents remain accessible through bounded, paginated retrieval.
+
+### Deterministic Observation Identity
+
+OpenClaw extracts financial observations and their supporting context. Python generates the canonical `observation_key` from seven ordered components: subject, metric, reporting period, measurement context, source document ID, source content hash and occurrence locator.
+
+The backend checks source consistency and constructs the key before property validation and entity identity resolution. Identical identity components resolve to the same entity identifier; numerical values are excluded from identity. This prevents duplicates caused by inconsistent serialization, but does not guarantee correct semantic interpretation of the identity components.
+
+Fourteen regression tests cover key generation, missing components, source consistency, preservation of correctly formatted keys, repeated submissions and exclusion of numerical values from identity. Document and evidence verification are mocked in these tests.
+
 ## NVIDIA OpenShell Integration
 
 GraphClawX uses NVIDIA OpenShell at two distinct execution boundaries.
@@ -161,9 +191,7 @@ This enables continued document discovery when companies
 change their SEC reporting identities following corporate
 restructuring or other organizational changes.
 
-The implementation has passed automated regression tests.
-Live discovery following a reporting entity change remains
-to be validated.
+The implementation has passed automated regression tests and live discovery following ExxonMobil's SEC reporting entity change. Historical filing acquisition was also demonstrated with ExxonMobil's Q3 2025 Form 10-Q.
 
 ## Knowledge Graph
 
@@ -192,6 +220,18 @@ The indexed demonstration documents include:
 - December 2026 EIA Short-Term Energy Outlook (partially processed at the demonstrated snapshot).
 
 The knowledge graph connects financial entities and observations while preserving supporting document references.
+
+### Latest Verified Development Snapshot
+
+| Metric | Initial baseline | Latest verified graph snapshot |
+|---|---:|---:|
+| Graph nodes | 141 | 360 |
+| Graph relationships | 362 | 1,325 |
+| Entity types | 14 | 14 |
+| Relationship types | 25 | 29 |
+| Active ontology version | 1.0.0 | 1.2.0 |
+
+These figures represent a verified graph construction snapshot, not a claim of complete document coverage. Additional acquired or partially extracted records are excluded until successful graph construction.
 
 ### Example Financial Questions
 
@@ -232,6 +272,22 @@ Targeted extraction added 12 relationships to the existing graph, increasing the
 
 Autonomous approval is prohibited by agent instructions. Independent backend enforcement of human authorization remains future work.
 
+### Compact Ontology Extensions
+
+The existing proposal validation and submission tools accept compact extensions for new entity and relationship types. The agent submits new definitions, supporting evidence, source documents, competency questions and change records. The backend reconstructs the complete proposed ontology, preserves existing definitions and validates compatibility before human review. The active ontology remains unchanged until approval. Other schema changes may require a full proposal.
+
+### Corporate Successor Relationship
+
+During processing of ExxonMobil's Q3 2026 Form 10-Q, GraphClawX identified a corporate successor relationship that the existing ontology could not adequately represent.
+
+| Relationship | Source entity type | Target entity type |
+|---|---|---|
+| `SUCCESSOR_REGISTRANT_OF` | Organization | Organization |
+
+Proposal validation confirmed 132 of 132 supporting evidence references, with no errors or warnings. Following explicit human approval through Telegram, ontology version 1.2.0 became active.
+
+Targeted extraction linked ExxonMobil Holdings Corporation to the historical Exxon Mobil Corporation SEC registrant, preserving the effective date and supporting regulatory evidence. The graph retained 360 nodes and increased from 1,324 to 1,325 relationships.
+
 ## Interactive Dashboard
 
 GraphClawX provides a React-based dashboard for exploring its financial knowledge graph.
@@ -266,6 +322,14 @@ The configured schedule runs every Sunday at midnight in the America/Toronto tim
 The schedule is currently disabled to control model usage during development and demonstration.
 
 A one-shot scheduled demonstration successfully checked for new publications and delivered a Telegram report. The already registered December report was detected and no duplicate graph update was performed. Existing downloads were not refreshed for revision detection, and unresolved tables were not retried in that run. Full unattended ingestion of a new publication remains to be validated.
+
+### Autonomous Execution and Extraction Coverage
+
+The autonomous workflow is designed to coordinate discovery, acquisition, parsing, sequential entity extraction batches, relationship extraction, graph construction, validation and ontology gap investigation. Evidence-backed ontology proposals require human approval before activation and targeted reprocessing.
+
+The intended execution contract requires relevant financial statements, operating results and material disclosures to be inspected within the requested scope. A successful batch is an intermediate result, not a completed stage. Supporting skills should return control to the parent workflow, and routine processing should not require repeated operator approval.
+
+Accepted records and persistent checkpoints support recovery from interruptions. Incomplete stages must remain unfinished. These are skill-level execution requirements rather than deterministic workflow enforcement; the strengthened coverage and continuation instructions require further live validation.
 
 ## Technology Stack
 
@@ -500,7 +564,7 @@ npm run build
 
 | Validation | Result |
 |---|---|
-| Backend automated tests | 55 passed |
+| Backend automated tests | 74 passed |
 | Dynamic SEC CIK resolution | Passed |
 | Historical CIK discovery | Passed |
 | CIK history persistence | Passed |
@@ -526,9 +590,14 @@ npm run build
 | Evidence-backed ontology proposal and validation | Passed |
 | Human approval through Telegram | Demonstrated |
 | Targeted extraction after ontology evolution | Passed |
-| Incremental December document acquisition and graph update | Passed with partial table coverage |
 | OpenShell table image preparation and native vision inspection | Passed |
-| Scheduled discovery and Telegram reporting | Passed for already registered publication |
+| Bounded ontology retrieval | Passed in direct backend checks |
+| Compact ontology extension | Passed |
+| Existing ontology definition preservation | Passed |
+| Ontology evolution to version 1.2.0 | Demonstrated |
+| Observation identity regression tests | 14 passed |
+
+
 
 ## Current Limitations
 
@@ -540,6 +609,8 @@ GraphClawX is a functional hackathon prototype rather than a production financia
 - Scheduled tool permission hardening remains future work.
 - Some complex financial tables require recovery or manual investigation. At the verified demo snapshot, seven December report tables remained unresolved. OpenShell image access was subsequently verified, but complete reconstruction and recovered-table graph enrichment are not claimed here.
 - Scheduled discovery did not refresh existing downloads for revision detection or retry unresolved tables in the demonstrated run.
+- Autonomous continuation and extraction coverage depend on agent instructions and judgment. Premature termination has been observed; runtime limits may also interrupt execution.
+- Deterministic Observation identity does not independently validate the semantic correctness of metric, period or context interpretation.
 - Fresh-machine installation has not been independently validated.
 - The populated knowledge graph, financial documents, local registry and generated ontology artifacts are not included in the repository.
 - Weekly automation is configured but disabled to control model consumption.
@@ -579,11 +650,10 @@ the selected model and available source documents.
 - Improve complex financial table extraction.
 - Add financial reasoning evaluation datasets.
 - Introduce additional graph analytics and temporal reasoning.
+- Introduce persistent section-level extraction coverage tracking and deterministic stage completion checks.
+- Improve recovery and validation of long-running autonomous updates.
 - Improve installation reproducibility.
 
-## Hackathon Demonstration
-
-GraphClawX demonstrates how OpenClaw can operate as a specialized financial intelligence agent, combining autonomous workflows, secure execution, structured knowledge representation and evidence-backed reasoning.
 
 ## Disclaimer
 

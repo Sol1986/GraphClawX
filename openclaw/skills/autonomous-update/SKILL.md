@@ -87,6 +87,31 @@ Graph:
 Use additional tools described in the supporting
 skills when necessary.
 
+## Autonomous Execution Contract
+
+An autonomous update request authorizes all routine processing stages within the requested document and source scope.
+
+Execute the workflow as a continuous sequence of tool operations. Do not treat a successful tool invocation, completed extraction batch, or intermediate stage as the end of the execution.
+
+Supporting skills define how individual stages are performed. When invoked as part of this workflow, their completion reports and stopping instructions apply only to the supporting stage, not to the parent autonomous workflow.
+
+After completing a supporting stage, immediately continue to the next applicable stage.
+
+Do not ask the operator to decide whether to continue routine extraction, relationship extraction, graph construction, or validation.
+
+An autonomous execution may terminate only when:
+
+- All applicable processing stages are complete.
+- No eligible work remains within the authorized scope.
+- A validated ontology proposal requires human approval.
+- A genuine technical, security, authorization, or runtime limitation prevents further progress.
+
+If a runtime limitation prevents completion, preserve accepted records and completed checkpoints. Report the exact unfinished work and the reason execution could not continue.
+
+Never mark an incomplete stage as complete to satisfy the execution contract.
+
+Never bypass tool permissions, validation requirements, security restrictions, or ontology approval requirements.
+
 ## Step 1: Determine Execution Scope
 
 Determine the scope from the operator's request
@@ -228,7 +253,11 @@ eligible documents.
 If entities_completed is false, follow the
 entity-extraction skill.
 
-Use the approved active ontology.
+Use the approved active ontology through summary
+and filtered retrieval as defined in the
+entity-extraction skill.
+
+Do not retrieve the complete active ontology.
 
 Prioritize:
 
@@ -241,7 +270,24 @@ Prioritize:
 
 Reuse existing entity identities.
 
-Save extracted entities in manageable batches.
+Establish the intended extraction coverage from the document inventory, requested scope, active ontology, and available competency questions.
+
+For each relevant document section or table group:
+
+1. Inspect the source content.
+2. Extract supported entities.
+3. Save entities in manageable batches.
+4. Review submission results.
+5. Correct supported validation errors.
+6. Continue to the next unprocessed content group.
+
+Repeat this sequence until the intended extraction coverage is complete.
+
+A successful batch is an intermediate result, not a completed extraction stage.
+
+Do not terminate extraction merely because one or more batches have been accepted.
+
+Do not ask the operator whether a partial extraction is sufficient when the request authorizes a complete autonomous update.
 
 Review submission results and correct
 supported validation errors.
@@ -336,6 +382,13 @@ Inspect their evidence and suggested changes.
 Determine whether the active ontology already
 supports the underlying concept.
 
+Use mode="summary" to identify available types
+and mode="filtered" to inspect relevant complete
+entity and relationship definitions.
+
+Retrieve one definition per request and reuse
+definitions already retrieved for the active version.
+
 Do not propose an ontology change merely
 because a new company, asset, commodity,
 or observation was discovered.
@@ -369,7 +422,23 @@ follow the ontology-generation skill.
 Create an additive evolution proposal
 based on the active ontology.
 
-Preserve existing compatible definitions.
+For new entity types or relationship types,
+use the compact extension argument supported by
+validateOntologyProposal and submitOntologyProposal.
+
+Submit only the new definitions and their supporting
+evidence, source documents, competency questions
+and change records.
+
+Do not reconstruct or resubmit the complete active
+ontology for these extensions.
+
+The backend preserves existing definitions and
+constructs the complete evolved ontology.
+
+For other schema changes, follow the limitations
+and submission requirements in the ontology-generation
+skill.
 
 Include:
 
@@ -405,9 +474,12 @@ proposal pending and report its status.
 When the operator explicitly requests
 processing following ontology approval:
 
-1. Verify the newly active ontology.
+1. Verify the newly active ontology using
+   getActiveOntology with mode="summary".
 2. Retrieve compatible ontology versions.
-3. Inspect the approved ontology changes.
+3. Inspect the approved ontology changes and retrieve
+   affected definitions using mode="filtered".
+   Do not reuse definitions from an older ontology version.
 4. Identify affected documents.
 5. Perform targeted entity extraction.
 6. Perform targeted relationship extraction.
@@ -423,6 +495,38 @@ Preserve compatible historical knowledge.
 
 Only report newly supported knowledge
 as indexed after successful graph construction.
+
+## Mandatory Completion Gate
+
+Before ending an autonomous update, verify that all applicable content categories within the requested scope have been processed.
+
+For SEC financial filings, explicitly verify coverage of:
+
+- Income statement.
+- Balance sheet.
+- Cash flow statement.
+- Segment and operating results.
+- Production and commodity information.
+- Material financial statement notes.
+- Management's Discussion and Analysis.
+- Material risk, corporate and regulatory disclosures.
+
+Each applicable category must be inspected and classified as:
+
+- Extraction completed.
+- Already extracted for the current document revision.
+- Not applicable or no relevant knowledge.
+- Blocked by a documented technical or source limitation.
+
+If any applicable category remains unprocessed, immediately continue extraction and relationship construction.
+
+Do not mark document extraction checkpoints complete while required content categories remain unprocessed.
+
+A partial extraction, successful batch, completed graph build or absence of ontology gaps is not a valid reason to terminate the autonomous update.
+
+Do not present unfinished routine work to the operator as an optional next step.
+
+Only terminate when the requested scope is complete, a genuine blocker prevents further execution, or an ontology proposal requires explicit human approval.
 
 ## Step 12: Report Execution Results
 
@@ -470,10 +574,27 @@ Avoid concurrent manual and scheduled updates.
 Use persistent checkpoints rather than
 conversation memory to determine progress.
 
-Prioritize meaningful financial knowledge
-over exhaustive extraction.
+Prioritize meaningful financial knowledge over indiscriminate extraction of every document value.
+
+This principle governs which information is relevant, not whether the workflow may terminate prematurely.
+
+Inspect all relevant primary financial statements, operating results, material disclosures, and other content required by the extraction scope.
+
+Do not substitute a small representative sample for the required document coverage.
 
 Avoid unnecessary model calls.
+
+Use bounded ontology retrieval throughout the
+autonomous update workflow.
+
+- Use mode="summary" to discover available types.
+- Use mode="filtered" to retrieve one complete
+  entity or relationship definition per request.
+- Reuse definitions while the active ontology
+  version remains unchanged.
+- Refresh definitions after ontology activation.
+- Never request the complete ontology during
+  routine extraction or additive ontology evolution.
 
 Do not repeatedly retrieve unchanged ontology
 definitions or already processed content.

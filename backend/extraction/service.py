@@ -421,6 +421,38 @@ class ExtractionService:
 
         return list(records.values())
 
+    @staticmethod
+    def _build_observation_key(properties: dict) -> str:
+        fields = (
+            "subject_key",
+            "metric_key",
+            "period_key",
+            "context_key",
+            "source_document_id",
+            "source_content_hash",
+            "occurrence_locator",
+        )
+
+        components = []
+
+        for field in fields:
+            value = properties.get(field)
+
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"Missing or invalid Observation "
+                    f"identity component: {field}"
+                )
+
+            components.append(value)
+
+        return json.dumps(
+            components,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+
     def _prepare_properties(
         self,
         properties: dict,
@@ -581,6 +613,27 @@ class ExtractionService:
                     definition.properties,
                     evidence_records,
                 )
+
+                if entity.entity_type == "Observation":
+                    if (
+                        properties.get("source_document_id")
+                        != submission.document_id
+                    ):
+                        raise ValueError(
+                            "Observation source document mismatch."
+                        )
+
+                    if (
+                        properties.get("source_content_hash")
+                        != submission.content_hash
+                    ):
+                        raise ValueError(
+                            "Observation source content hash mismatch."
+                        )
+
+                    properties["observation_key"] = (
+                        self._build_observation_key(properties)
+                    )
 
                 self._validate_properties(
                     properties,
