@@ -9,7 +9,6 @@ dependencies = [
     "fastmcp>=4.2.10",
     "httpx>=0.29.0",
     "neo4j>=6.4.1",
-    "pdfplumber>=0.11.11",
     "pydantic>=2.14.4",
     "pymupdf>=2.3",
     "python-dotenv>=1.2.4",

@@ -252,7 +252,7 @@ A one-shot scheduled demonstration successfully checked for new publications and
 | Tool integration | FastMCP |
 | Knowledge graph | Neo4j AuraDB |
 | Backend | Python 3.12+ |
-| Document parsing | Docling, PyMuPDF, pdfplumber |
+| Document parsing | Docling, PyMuPDF |
 | HTML processing | Beautiful Soup |
 | Data validation | Pydantic |
 | Document registry | SQLite |
